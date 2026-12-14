@@ -7,12 +7,12 @@ from fastapi.staticfiles import StaticFiles
 
 from . import config
 from .db import get_db, utcnow
-from .routers import admin, auth, files, progress, recordings, sessions
+from .routers import admin, auth, files, moments, progress, recordings, sessions
 from .security import hash_password
 
 CSP = (
     "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
-    "font-src 'self'; img-src 'self' data:; connect-src 'self'; "
+    "font-src 'self'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; "
     "frame-src https://*.cloudflarestream.com; "
     "frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
 )
@@ -85,6 +85,8 @@ app.include_router(files.router)
 app.include_router(files.admin)
 app.include_router(recordings.router)
 app.include_router(recordings.admin)
+app.include_router(moments.router)
+app.include_router(moments.admin)
 
 if os.path.isdir(config.FRONTEND_DIR):
     app.mount("/", StaticFiles(directory=config.FRONTEND_DIR, html=True), name="frontend")

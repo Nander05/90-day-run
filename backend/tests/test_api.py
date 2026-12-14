@@ -294,3 +294,66 @@ def test_participant_can_change_start(fresh):
     assert a.put("/api/me/start", json={"date": "geen-datum"}, headers=H).status_code == 422
     assert admin.patch(f"/api/admin/participants/{aid}", json={"start_date": r["start"]}, headers=H).status_code == 200
     assert a.get("/api/me/progress").json()["d"]["me|start"] == r["start"]
+
+
+# ---------- momenten en spraaknotities
+
+
+def test_moments_are_private_and_audio_roundtrips(fresh):
+    admin = admin_client()
+    anna, anna_id, _ = make_member(admin)
+    bert, _, _ = make_member(admin, name="Bert", email="bert@example.com")
+
+    r = anna.post("/api/me/moments", json={"kind": "voice", "title": "Mama aan de schoolpoort", "day": "2026-12-13", "score": 7}, headers=H)
+    assert r.status_code == 201, r.text
+    m = r.json()["moment"]
+    assert m["kind"] == "voice" and m["score"] == 7 and not m["has_audio"]
+
+    audio = b"\x1aE\xdf\xa3" + b"x" * 1000
+    up = anna.put(f"/api/me/moments/{m['id']}/audio?sec=48", content=audio, headers={**H, "Content-Type": "audio/webm;codecs=opus"})
+    assert up.status_code == 200, up.text
+    assert up.json()["moment"]["has_audio"] and up.json()["moment"]["seconds"] == 48
+
+    got = anna.get(f"/api/me/moments/{m['id']}/audio")
+    assert got.status_code == 200 and got.content == audio and got.headers["content-type"] == "audio/webm"
+
+    # een andere deelnemer ziet niets en kan niets aanraken
+    assert bert.get("/api/me/moments").json()["moments"] == []
+    assert bert.get(f"/api/me/moments/{m['id']}/audio").status_code == 404
+    assert bert.delete(f"/api/me/moments/{m['id']}", headers=H).status_code == 404
+
+    # de beheerder kan meekijken en meeluisteren
+    lst = admin.get(f"/api/admin/participants/{anna_id}/moments").json()["moments"]
+    assert [x["title"] for x in lst] == ["Mama aan de schoolpoort"]
+    assert admin.get(f"/api/admin/participants/{anna_id}/moments/{m['id']}/audio").content == audio
+    assert anna.get(f"/api/admin/participants/{anna_id}/moments").status_code == 403
+
+
+def test_moment_validation_patch_and_delete(fresh):
+    admin = admin_client()
+    anna, anna_id, _ = make_member(admin)
+    assert anna.post("/api/me/moments", json={"kind": "x", "day": "2026-12-13"}, headers=H).status_code == 422
+    assert anna.post("/api/me/moments", json={"kind": "note", "day": "2026-13-45"}, headers=H).status_code == 422
+    assert anna.post("/api/me/moments", json={"kind": "note", "day": "2026-12-13", "score": 11}, headers=H).status_code == 422
+
+    w = anna.post("/api/me/moments", json={"kind": "win", "title": "Stilte laten vallen", "day": "2026-12-11"}, headers=H).json()["moment"]
+    assert w["win"] is True
+    n = anna.post("/api/me/moments", json={"kind": "note", "title": "rust", "day": "2026-12-12", "score": 6}, headers=H).json()["moment"]
+    assert [x["id"] for x in anna.get("/api/me/moments").json()["moments"]] == [n["id"], w["id"]]  # nieuwste dag eerst
+
+    p = anna.patch(f"/api/me/moments/{n['id']}", json={"score": 0, "win": True, "title": "rust, en een winst"}, headers=H).json()["moment"]
+    assert p["score"] is None and p["win"] is True and p["title"] == "rust, en een winst"
+
+    bad = anna.put(f"/api/me/moments/{n['id']}/audio", content=b"%PDF", headers={**H, "Content-Type": "application/pdf"})
+    assert bad.status_code == 415
+    assert anna.put(f"/api/me/moments/{n['id']}/audio", content=b"abc", headers={**H, "Content-Type": "audio/mp4"}).status_code == 200
+    assert anna.delete(f"/api/me/moments/{n['id']}", headers=H).status_code == 200
+    assert len(anna.get("/api/me/moments").json()["moments"]) == 1
+
+    # zonder CSRF-header geen schrijfactie
+    assert anna.post("/api/me/moments", json={"kind": "note", "day": "2026-12-13"}).status_code == 403
+
+    # deelnemer verwijderen ruimt de momenten en opnames op
+    assert admin.delete(f"/api/admin/participants/{anna_id}", headers=H).status_code == 200
+    from app.db import get_db
+    assert get_db().moments.count_documents({}) == 0 and get_db().moment_audio.count_documents({}) == 0

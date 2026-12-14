@@ -222,8 +222,8 @@ function ring(){
   let t='';
   for(let i=0;i<90;i++){
     const a=(-90+i*4)*Math.PI/180, x1=110+84*Math.cos(a), y1=110+84*Math.sin(a), x2=110+104*Math.cos(a), y2=110+104*Math.sin(a);
-    const w=Math.floor(i/7)+1, on=get(`w${w}|d${i%7}`);
-    const cls=c.state==='run'&&i===c.i?'now':on?'done':i<n?'past':'';
+    const on=dayActive(i);
+    const cls=c.state==='run'&&i===c.i?'now':on?'done':'';
     t+=`<line class="tk ${cls}" x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}"/>`}
   return `<svg class="ringsvg" viewBox="0 0 220 220" role="img" aria-label="Negentig dagen, ${n} voorbij">${t}<text class="ringlab" x="110" y="84" text-anchor="middle">DAG</text><text class="ringnum" x="110" y="144" text-anchor="middle">${n||'–'}</text><text class="ringlab" x="110" y="166" text-anchor="middle">VAN 90</text></svg>`}
 
@@ -279,16 +279,17 @@ function vStart(){
   let head, action='';
   if(c.state==='new') head=`<div class="kick">Nog niet gestart</div><h1>Run nog niet begonnen</h1>`;
   else if(c.state==='after'){head=`<div class="kick">Dag 90</div><h1>Dit heb jij gebouwd</h1>`}
-  else head=`<div class="kick">${WD[addDays(startD(),c.i).getDay()]} ${fmt(addDays(startD(),c.i))} · dag ${c.i+1} van 90</div><h1>${h(w.title)}</h1><p class="muted" style="margin:0">Week ${w.n} · ${h(w.ph)}</p>`;
+  else head=`<div class="mono">Deze week</div><h2>${h(w.title)}</h2><p class="muted" style="margin:0">Week ${w.n} · ${h(w.ph)}</p>`;
+  const kick=c.state==='run'?`<div class="kick">${WD[addDays(startD(),c.i).getDay()]} ${fmt(addDays(startD(),c.i))} · dag ${c.i+1}</div>`:'';
   if(c.state==='run'){
     const cw=WEEKS[c.w-1];
     if(c.w===8) action=`<a class="today" href="#week-8" style="text-decoration:none"><span class="box" style="border-color:var(--accent)"></span><span><b>Inhaalweek.</b><br><span class="muted">Haal in wat bleef liggen, of laad op voor de tweede helft.</span></span></a>`;
     else if(!isOpen(c.w)) action=`<a class="today lockedtoday" href="#week-${c.w}" style="text-decoration:none">${LOCK}<span><b>Week ${c.w} is nog dicht.</b><br><span class="muted">Rond eerst week ${prevWeek(c.w)} af: lezen en de training volgen.</span></span></a>`;
     else{const k=`w${c.w}|d${c.d}`; action=`<button class="today" id="todaybtn" data-day="${k}" aria-pressed="${get(k)?'true':'false'}"><span class="box">✓</span><span><b id="todaylab">${get(k)?'Vandaag gedaan':'Vandaag afvinken'}</b><br><span class="muted">${h(cw.gew)}</span></span></button>`}}
-  const first=!get('me|doel')?`<div class="card"><div class="mono">Eerste stap</div><p style="margin:6px 0 12px"><b>Denk na over je doel voor de 90 dagen en waarom.</b> Meer hoef je voor vrijdag niet te doen. Lees eerst de uitleg met voorbeelden.</p><a class="btn" href="#mijn-90">Lees de uitleg</a></div>`:`<div class="card"><div class="mono">Mijn doel${name?' · '+h(name):''}</div><p style="margin:6px 0 0;font-size:1.1rem">${h(get('me|doel'))}</p></div>`;
-  return `<div class="sec"><div class="hero">${ring()}<div class="sec">${head}${action}<div class="row"><a class="btn ghost" href="#week-${fw||c.w}">Open week ${fw||c.w}</a><a class="btn ghost" href="#reis">Hele reis</a></div></div></div>
-  ${fw?gateCard(fw):''}${liveCard()}${first}</div>`}
-function statsHtml(){return `<div><span class="mono">Gewoonte-dagen</span><b>${totalDays()}<span class="muted" style="font-size:1rem"> / 84</span></b></div><div><span class="mono">Reeks</span><b>${streak()}</b></div><div><span class="mono">Weken afgerond</span><b>${weeksDone()}<span class="muted" style="font-size:1rem"> / 13</span></b></div>`}
+  return `<div class="sec">${kick}${goalCard()}${talkCard()}${momentsHtml()}
+  <section class="sec weeksec"><div class="hero weekhero">${ring()}<div class="sec" style="gap:8px">${head}</div></div>${action}<div class="row"><a class="btn ghost" href="#week-${fw||c.w}">Open week ${fw||c.w}</a><a class="btn ghost" href="#reis">Hele reis</a></div></section>
+  ${fw?gateCard(fw):''}${liveCard()}</div>`}
+function statsHtml(){return `<div><span class="mono">Gewoonte-dagen</span><b>${totalDays()}</b></div><div><span class="mono">Momenten</span><b>${MOMS.length}</b></div><div><span class="mono">Winsten</span><b>${MOMS.filter(m=>m.win).length}</b></div><div><span class="mono">Weken afgerond</span><b>${weeksDone()}</b></div>`}
 
 function vReis(){
   const phases=[['Fundament','Jezelf: je houding, je rust en je respect voor de keuze van de ander.',[1,2,3,4]],['Zichtbaarheid','Gesprekken starten en echt begrijpen.',[5,6,7,8,9]],['Uitnodigen','Durven vragen, twijfel onderzoeken en opvolgen tot de lus gesloten is.',[10,11,12,13]]];
@@ -392,7 +393,7 @@ function chart(){
 function vVoortgang(){
   const ev=[30,60,90].map(d=>({d,s:get(`ev${d}|score`)}));
   return `<div class="sec" style="gap:32px"><div><div class="kick">Scorebord</div><h1>Voortgang</h1></div>
-  <div class="stats">${statsHtml()}<div><span class="mono">Totaal</span><b>${pct()}%</b></div></div>
+  <div class="stats">${statsHtml()}</div>
   <section class="sec"><div class="sechead"><h2>Dagen per week</h2><span class="muted">Afgevinkte gewoonte-dagen, maximaal 7.</span></div>${chart()}</section>
   <section class="sec"><div class="sechead"><h2>Wat ik telde</h2><span class="muted">We tellen wat je doet, niet wat je verkoopt.</span></div><div class="sums">${[['gesprekken','Gesprekken'],['opvolgingen','Opvolgingen'],['posts','Stories of posts'],['sessie','Sessies']].map(([r,l])=>`<div><span class="mono">${l}</span><span class="big">${sumRow(r,'gedaan')}<span class="muted" style="font-size:1rem"> / ${sumRow(r,'doel')||'–'}</span></span></div>`).join('')}</div></section>
   <section class="sec"><div class="sechead"><h2>Meetmomenten</h2></div><div class="sums">${ev.map(e=>`<a href="#week-${e.d===30?4:e.d===60?10:13}-evaluatie" style="text-decoration:none"><div><span class="mono">Dag ${e.d}</span><span class="big">${e.s||'–'}<span class="muted" style="font-size:1rem"> / 10</span></span></div></a>`).join('')}</div></section>
@@ -590,6 +591,148 @@ async function mediaChange(e){
   return false;
 }
 
+/* ---- momenten: inspreken, kort noteren, winsten ---- */
+let MOMS=[], MSHOW=5, MS=null; // MS: het open blad (opnemen of bewaren)
+const isoD=d=>d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate());
+const todayIso=()=>isoD(new Date());
+const CAN_REC=!!(window.MediaRecorder&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia);
+async function loadMoments(){
+  try{const r=await api('GET',VIEW?'/admin/participants/'+VIEW.id+'/moments':'/me/moments'); MOMS=r.moments||[]}catch(e){MOMS=[]}
+}
+const audioUrl=id=>VIEW?`/api/admin/participants/${VIEW.id}/moments/${id}/audio`:`/api/me/moments/${id}/audio`;
+function momentDays(){return new Set(MOMS.map(m=>m.day))}
+/* dagnummer (0..89) van een datum binnen de run, anders -1 */
+function runIndex(iso){const s=startD(); if(!s) return -1; const n=Math.round((new Date(iso+'T00:00:00')-day0(s))/864e5); return n>=0&&n<90?n:-1}
+function dayActive(i){const w=Math.floor(i/7)+1; if(get(`w${w}|d${i%7}`)) return true; const s=startD(); return !!s&&momentDays().has(isoD(addDays(s,i)))}
+const mmss=s=>Math.floor(s/60)+':'+pad2(Math.floor(s%60));
+function dayLabel(iso){
+  const n=Math.round((day0(new Date())-new Date(iso+'T00:00:00'))/864e5);
+  if(n===0) return 'vandaag'; if(n===1) return 'gisteren'; if(n>1&&n<7) return WD[new Date(iso+'T00:00:00').getDay()].toLowerCase(); return fmt(new Date(iso+'T00:00:00'));
+}
+
+function goalCard(){
+  const name=get('me|naam'), doel=get('me|doel'), waarom=get('me|waarom');
+  if(!doel) return VIEW?'':`<div class="card goalcard"><div class="mono">Eerste stap</div><p style="margin:0"><b>Schrijf je doel voor de 90 dagen op, en waarom het voor jou belangrijk is.</b> Het komt dan hier bovenaan te staan.</p><div><a class="btn" href="#mijn-90">Mijn doel opschrijven</a></div></div>`;
+  return `<div class="card goalcard"><div class="row" style="justify-content:space-between"><span class="mono">Mijn doel${name?' · '+h(name):''}</span>${VIEW?'':'<a class="small muted" href="#mijn-90">aanpassen</a>'}</div><p class="goaltxt">${h(doel)}</p>${waarom?`<p class="muted" style="margin:0"><b class="fgc">Waarom:</b> ${h(waarom)}</p>`:''}</div>`}
+
+function talkCard(){
+  if(VIEW) return '';
+  return `<div class="card talk"><h2>Vertel over een gesprek</h2><div class="talkbtns">${CAN_REC?`<button class="btn tbtn" type="button" data-mrec="1"><span class="mic" aria-hidden="true">${MIC}</span>Inspreken</button>`:''}<button class="btn ghost tbtn" type="button" data-mnew="note"><span class="mic" aria-hidden="true">${PEN}</span>Kort noteren</button></div>
+  <button class="winlink" type="button" data-mnew="win"><span class="star" aria-hidden="true">★</span>Iets ging goed? Bewaar het als winst</button></div>`}
+const MIC='<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
+const PEN='<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>';
+
+function momentRow(m){
+  const ic=m.kind==='voice'?MIC:m.kind==='win'?'★':PEN;
+  const sub=[dayLabel(m.day)];
+  if(m.kind==='voice'&&m.seconds) sub.push(mmss(m.seconds));
+  if(m.score) sub.push(m.score+'/10');
+  if(m.win) sub.push('winst');
+  const title=m.title||(m.kind==='voice'?'Spraaknotitie':m.kind==='win'?'Winst':'Notitie');
+  return `<div class="mrow" data-mid="${m.id}"><span class="mic ${m.win?'w':''}" aria-hidden="true">${ic}</span><span class="mt"><span>${h(title)}</span><small>${sub.join(' · ')}</small></span>
+  ${m.has_audio?`<button class="btn ghost sm" type="button" data-mplay="${m.id}">Speel</button>`:''}${VIEW?'':`<button class="mdel" type="button" data-mdel="${m.id}" aria-label="Verwijder">×</button>`}</div>`}
+function momentsHtml(){
+  if(!MOMS.length) return VIEW?'<p class="muted" style="margin:0">Nog geen momenten bewaard.</p>':'';
+  const talks=MOMS.filter(m=>m.kind!=='win').length, wins=MOMS.filter(m=>m.win).length;
+  const list=MOMS.slice(0,MSHOW).map(momentRow).join('');
+  const more=MOMS.length>MSHOW?`<button class="btn ghost sm" type="button" data-mmore="1">Toon alle ${MOMS.length}</button>`:'';
+  return `<section class="sec" style="gap:6px"><div class="mono">Jouw momenten</div><div class="mlist">${list}</div>${more}
+  <div class="tally"><div><b>${talks}</b><span>${talks===1?'gesprek':'gesprekken'}</span></div><div><b>${wins}</b><span>${wins===1?'winst':'winsten'}</span></div></div></section>`}
+
+/* ---- het blad: opnemen en bewaren ---- */
+function sheetOpen(html){
+  let o=document.getElementById('msheet');
+  if(!o){o=document.createElement('div'); o.id='msheet'; o.className='modal msheet'; o.setAttribute('role','dialog'); o.setAttribute('aria-modal','true'); document.body.appendChild(o); document.body.classList.add('modal-open')}
+  o.innerHTML=`<div class="modal-box sheetbox">${html}</div>`;
+  const f=o.querySelector('input[type=text]'); if(f) f.focus();
+}
+function sheetClose(){
+  if(MS&&MS.rec&&MS.rec.state!=='inactive'){MS.cancel=true; MS.rec.stop()}
+  if(MS&&MS.stream) MS.stream.getTracks().forEach(t=>t.stop());
+  if(MS&&MS.url) URL.revokeObjectURL(MS.url);
+  clearInterval(MS&&MS.tick); MS=null;
+  const o=document.getElementById('msheet'); if(o) o.remove(); document.body.classList.remove('modal-open');
+}
+async function startRec(){
+  MS={kind:'voice',secs:0};
+  sheetOpen(`<div class="mono" style="text-align:center">Microfoon openen…</div>`);
+  try{MS.stream=await navigator.mediaDevices.getUserMedia({audio:true})}
+  catch(e){sheetOpen(`<p style="margin:0"><b>De microfoon is niet beschikbaar.</b> Geef de app toestemming in je browser of kies Kort noteren.</p><div class="row"><button class="btn" type="button" data-mnew="note">Kort noteren</button><button class="btn ghost" type="button" data-mclose="1">Sluiten</button></div>`); return}
+  if(!MS) return;
+  const type=['audio/webm;codecs=opus','audio/mp4','audio/ogg;codecs=opus'].find(t=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t));
+  const rec=new MediaRecorder(MS.stream,type?{mimeType:type,audioBitsPerSecond:32000}:{}); const parts=[];
+  MS.rec=rec; MS.mime=(rec.mimeType||type||'audio/webm').split(';')[0];
+  rec.ondataavailable=e=>{if(e.data&&e.data.size) parts.push(e.data)};
+  rec.onstop=()=>{if(!MS||MS.cancel) return; MS.stream.getTracks().forEach(t=>t.stop()); clearInterval(MS.tick); MS.blob=new Blob(parts,{type:MS.mime}); MS.url=URL.createObjectURL(MS.blob); formSheet()};
+  rec.start(1000);
+  sheetOpen(`<div class="mono" style="text-align:center">Aan het opnemen</div><div class="timer" id="mtimer">0:00</div><div class="wave" aria-hidden="true">${Array.from({length:22},(_,i)=>`<i style="animation-delay:${(i*73)%900}ms"></i>`).join('')}</div>
+  <div class="hints"><span>Met wie?</span><span>Wat ging goed?</span><span>Wat verraste je?</span><span>Wat neem je mee?</span></div>
+  <button class="stopbtn" type="button" data-mstop="1" aria-label="Stop de opname"><i></i></button><div class="row" style="justify-content:center"><button class="btn ghost sm" type="button" data-mclose="1">Annuleer</button></div>`);
+  MS.tick=setInterval(()=>{if(!MS) return; MS.secs++; const t=document.getElementById('mtimer'); if(t) t.textContent=mmss(MS.secs); if(MS.secs>=300) rec.stop()},1000);
+}
+function newSheet(kind){
+  if(MS) sheetClose();
+  MS={kind,win:kind==='win'}; formSheet();
+}
+function formSheet(){
+  const k=MS.kind, d=MS.day||todayIso(), y=isoD(addDays(new Date(),-1));
+  const chip=(v,l)=>`<button type="button" class="chip ${d===v?'on':''}" data-mday="${v}">${l}</button>`;
+  const other=d!==todayIso()&&d!==y;
+  sheetOpen(`${k==='voice'?`<div class="mono">Opname · ${mmss(MS.secs||0)}</div><audio controls src="${MS.url}"></audio>`:`<div class="mono">${k==='win'?'Een winst':'Kort noteren'}</div>`}
+  <div class="f"><label class="lb" for="m-title">${k==='voice'?'Geef het een titel':k==='win'?'Wat ging goed?':'Eén woord of zin is genoeg'}</label><input type="text" id="m-title" maxlength="300" value="${h(MS.title||'')}" placeholder="${k==='voice'?'Bijvoorbeeld: mama aan de schoolpoort':k==='win'?'Bijvoorbeeld: ik liet de stilte vallen':'Bijvoorbeeld: rust'}"></div>
+  <div class="f"><span class="lb">Wanneer</span><div class="chips">${chip(todayIso(),'Vandaag')}${chip(y,'Gisteren')}<label class="chip ${other?'on':''}">${other?fmt(new Date(d+'T00:00:00')):'Andere dag'}<input type="date" id="m-day" value="${other?d:''}" max="${todayIso()}"></label></div></div>
+  <div class="f"><span class="lb">Hoe voelde het? <span class="muted">(mag, moet niet)</span></span><div class="chips sc">${Array.from({length:10},(_,i)=>`<button type="button" class="chip ${MS.score===i+1?'on':''}" data-mscore="${i+1}">${i+1}</button>`).join('')}</div></div>
+  ${k==='win'?'':`<label class="today wintog"><span class="chk"><input type="checkbox" id="m-win" ${MS.win?'checked':''}><span class="box">✓</span></span><span>Dit was een winst</span></label>`}
+  <p class="err" id="merr" role="alert"></p>
+  <div class="row"><button class="btn big-btn" type="button" data-msave="1">Bewaar</button><button class="btn ghost" type="button" data-mclose="1">${k==='voice'?'Niet bewaren':'Annuleer'}</button></div>`);
+}
+function keepForm(){const t=document.getElementById('m-title'), w=document.getElementById('m-win'); if(t) MS.title=t.value; if(w) MS.win=w.checked}
+async function saveMoment(btn){
+  keepForm();
+  const err=document.getElementById('merr'), k=MS.kind, day=MS.day||todayIso();
+  if(k!=='voice'&&!(MS.title||'').trim()&&!MS.score){err.textContent='Schrijf één woord, of kies een cijfer.';return}
+  btn.disabled=true; btn.textContent='Bewaren…';
+  try{
+    let m=(await api('POST','/me/moments',{kind:k,title:(MS.title||'').trim(),day,score:MS.score||null,win:!!MS.win})).moment;
+    if(k==='voice'&&MS.blob){
+      const r=await fetch(`/api/me/moments/${m.id}/audio?sec=${MS.secs||0}`,{method:'PUT',credentials:'same-origin',headers:{'Content-Type':MS.mime,'X-Requested-With':'run90'},body:MS.blob});
+      const j=await r.json().catch(()=>null);
+      if(!r.ok){await api('DELETE','/me/moments/'+m.id).catch(()=>{}); throw new Error(j&&typeof j.detail==='string'?j.detail:'De opname kon niet bewaard worden.')}
+      m=j.moment;
+    }
+    MOMS=[m,...MOMS.filter(x=>x.id!==m.id)].sort((a,b)=>a.day<b.day?1:a.day>b.day?-1:0);
+    const i=runIndex(day); if(i>=0){const w=Math.floor(i/7)+1; if(!get(`w${w}|d${i%7}`)) put(`w${w}|d${i%7}`,true)} // een moment telt als gewoonte-dag
+    sheetClose(); status('Opgeslagen'); route();
+  }catch(e){btn.disabled=false; btn.textContent='Bewaar'; err.textContent=e.message}
+}
+async function delMoment(b){
+  if(b.dataset.sure!=='1'){b.dataset.sure='1'; b.textContent='Zeker?'; b.classList.add('sure'); setTimeout(()=>{if(b.isConnected){b.dataset.sure=''; b.textContent='×'; b.classList.remove('sure')}},3000); return}
+  try{await api('DELETE','/me/moments/'+b.dataset.mdel); MOMS=MOMS.filter(m=>m.id!==b.dataset.mdel); route()}catch(e){status(e.message)}
+}
+function playMoment(b){
+  const row=b.closest('.mrow'), old=row.nextElementSibling&&row.nextElementSibling.matches('audio')?row.nextElementSibling:null;
+  if(old){old.pause(); old.remove(); b.textContent='Speel'; return}
+  const a=document.createElement('audio'); a.controls=true; a.autoplay=true; a.src=audioUrl(b.dataset.mplay); a.className='mplayer';
+  row.after(a); b.textContent='Sluit';
+}
+async function momentClick(e){
+  const t=e.target, c=s=>t.closest&&t.closest(s);
+  if(c('[data-mrec]')){if(MS) sheetClose(); startRec(); return true}
+  const n=c('[data-mnew]'); if(n){newSheet(n.dataset.mnew); return true}
+  if(c('[data-mstop]')){if(MS&&MS.rec&&MS.rec.state!=='inactive') MS.rec.stop(); return true}
+  if(c('[data-mclose]')){sheetClose(); return true}
+  if(t.id==='msheet'){return true} // tik naast het blad: niets wissen
+  const dy=c('[data-mday]'); if(dy){keepForm(); MS.day=dy.dataset.mday; formSheet(); return true}
+  const sc=c('[data-mscore]'); if(sc){keepForm(); const v=+sc.dataset.mscore; MS.score=MS.score===v?null:v; formSheet(); return true}
+  const sv=c('[data-msave]'); if(sv){saveMoment(sv); return true}
+  const dl=c('[data-mdel]'); if(dl){delMoment(dl); return true}
+  const pl=c('[data-mplay]'); if(pl){playMoment(pl); return true}
+  if(c('[data-mmore]')){MSHOW=1e9; route(); return true}
+  return false;
+}
+document.addEventListener('change',e=>{if(e.target.id==='m-day'&&MS&&e.target.value){keepForm(); MS.day=e.target.value; formSheet()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.getElementById('msheet')&&!(MS&&MS.rec&&MS.rec.state==='recording')) sheetClose()});
+
 /* ---- account ---- */
 function accountHtml(){
   if(VIEW||!ME) return '';
@@ -669,11 +812,12 @@ async function route(){
         const r=await api('GET','/admin/participants/'+vm[1]+'/progress');
         if(my!==seq) return;
         VIEW={id:vm[1],name:r.participant.name,d:r.d||{}};
+        await loadMoments(); if(my!==seq) return;
       }
     }catch(e){VIEW=null;location.hash='#beheer';return}
     return draw(vm[2]||'start','deelnemer-'+vm[1]+'-');
   }
-  VIEW=null;
+  if(VIEW){VIEW=null; await loadMoments(); if(my!==seq) return}
   if(/^(live|materiaal|bonus|week-\d+)/.test(raw)) await loadMedia();
   if(raw==='live') await loadSessions();
   else if(ME.role==='member'){ // toegang kan door de beheerder zijn aangepast
@@ -693,9 +837,9 @@ async function route(){
 }
 addEventListener('hashchange',route);
 function paint(){
-  const p=pct(), c=current();
-  document.getElementById('hpl').textContent=(c.state==='run'?'Dag '+Math.min(90,c.i+1)+' · ':'')+p+'%';
-  document.getElementById('hpb').style.width=p+'%';
+  const c=current(), n=c.state==='run'?Math.min(90,c.i+1):c.state==='after'?90:0; // de balk toont de tijd, niet wat je 'gemist' hebt
+  document.getElementById('hpl').textContent=n?'Dag '+n:'';
+  document.getElementById('hpb').style.width=n/90*100+'%';
   const st=document.getElementById('stats'); if(st) st.innerHTML=statsHtml();
   const gh=document.getElementById('gatehint'); if(gh) gh.innerHTML=gateHint(+gh.dataset.w);
   const m=(location.hash||'').match(/week-(\d+)(?:-evaluatie)?$/);
@@ -761,7 +905,7 @@ function showLogin(msg){
   <p class="muted small">Alleen jij en je begeleider kunnen jouw boek zien. Andere deelnemers zien niets van jou.</p></div>`;
 }
 async function refreshAccess(){try{const p=await api('GET','/me/progress'); ACCESS=p.access||ACCESS}catch(e){}}
-async function loadOwn(){const p=await api('GET','/me/progress'); OWN=p.d||{}; ACCESS=p.access||{unlock_to:null}; await loadSessions(); await loadMedia()}
+async function loadOwn(){const p=await api('GET','/me/progress'); OWN=p.d||{}; ACCESS=p.access||{unlock_to:null}; await loadSessions(); await loadMedia(); await loadMoments()}
 async function doLogin(f){
   const err=document.getElementById('lerr'),btn=f.querySelector('button'); err.textContent=''; btn.disabled=true;
   try{
@@ -808,7 +952,7 @@ async function doAdd(f){
 async function logout(){
   await flush(true);
   try{await api('POST','/auth/logout')}catch(e){}
-  ME=null;OWN={};VIEW=null;LASTLINK=null;ACCESS={unlock_to:null};SESS=[];FILES=[];FSLOTS=[];RECS=[];EDITING=null;
+  ME=null;OWN={};VIEW=null;MOMS=[];if(typeof sheetClose==='function') sheetClose();LASTLINK=null;ACCESS={unlock_to:null};SESS=[];FILES=[];FSLOTS=[];RECS=[];EDITING=null;
   history.replaceState(null,'','#start'); showLogin();
 }
 
@@ -828,6 +972,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.getElement
 
 /* ---- invoer ---- */
 document.addEventListener('click',async e=>{
+  if(await momentClick(e)) return;
   if(await mediaClick(e)) return;
   const d=e.target.closest('[data-day]');
   if(d&&!VIEW){

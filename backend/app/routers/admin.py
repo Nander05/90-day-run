@@ -8,6 +8,7 @@ from ..db import get_db, iso, utcnow
 from ..deps import public_user, require_admin, to_oid
 from ..security import hash_token, new_invite_token
 from ..summary import summarize
+from .moments import delete_for_user as delete_moments
 from .progress import decode_doc
 
 router = APIRouter(prefix="/api/admin", dependencies=[Depends(require_admin)])
@@ -147,6 +148,7 @@ def delete_participant(pid: str):
     user = _member(to_oid(pid))
     db = get_db()
     db.progress.delete_many({"user_id": user["_id"]})
+    delete_moments(user["_id"])
     db.invites.delete_many({"user_id": user["_id"]})
     db.users.delete_one({"_id": user["_id"]})
     return {"ok": True}
