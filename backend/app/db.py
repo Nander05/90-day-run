@@ -37,6 +37,8 @@ def init_indexes(db):
     db.invites.create_index("token_hash", unique=True)
     db.invites.create_index("expires_at", expireAfterSeconds=0)
     db.progress.create_index("user_id", unique=True)
+    db.moments.create_index([("user_id", 1), ("day", -1)])
+    db.moment_audio.create_index("moment_id")
 
 
 def reset_for_tests():

@@ -361,8 +361,8 @@ function ring(){
   let t='';
   for(let i=0;i<90;i++){
     const a=(-90+i*4)*Math.PI/180, x1=110+84*Math.cos(a), y1=110+84*Math.sin(a), x2=110+104*Math.cos(a), y2=110+104*Math.sin(a);
-    const w=Math.floor(i/7)+1, on=get(`w${w}|d${i%7}`);
-    const cls=c.state==='run'&&i===c.i?'now':on?'done':i<n?'past':'';
+    const on=dayActive(i);
+    const cls=c.state==='run'&&i===c.i?'now':on?'done':'';
     t+=`<line class="tk ${cls}" x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}"/>`}
   return `<svg class="ringsvg" viewBox="0 0 220 220" role="img" aria-label="Negentig dagen, ${n} voorbij">${t}<text class="ringlab" x="110" y="84" text-anchor="middle">DAG</text><text class="ringnum" x="110" y="144" text-anchor="middle">${n||'–'}</text><text class="ringlab" x="110" y="166" text-anchor="middle">VAN 90</text></svg>`}
 
@@ -418,16 +418,17 @@ function vStart(){
   let head, action='';
   if(c.state==='new') head=`<div class="kick">Nog niet gestart</div><h1>Run nog niet begonnen</h1>`;
   else if(c.state==='after'){head=`<div class="kick">Dag 90</div><h1>Dit heb jij gebouwd</h1>`}
-  else head=`<div class="kick">${WD[addDays(startD(),c.i).getDay()]} ${fmt(addDays(startD(),c.i))} · dag ${c.i+1} van 90</div><h1>${h(w.title)}</h1><p class="muted" style="margin:0">Week ${w.n} · ${h(w.ph)}</p>`;
+  else head=`<div class="mono">Deze week</div><h2>${h(w.title)}</h2><p class="muted" style="margin:0">Week ${w.n} · ${h(w.ph)}</p>`;
+  const kick=c.state==='run'?`<div class="kick">${WD[addDays(startD(),c.i).getDay()]} ${fmt(addDays(startD(),c.i))} · dag ${c.i+1}</div>`:'';
   if(c.state==='run'){
     const cw=WEEKS[c.w-1];
     if(c.w===8) action=`<a class="today" href="#week-8" style="text-decoration:none"><span class="box" style="border-color:var(--accent)"></span><span><b>Inhaalweek.</b><br><span class="muted">Haal in wat bleef liggen, of laad op voor de tweede helft.</span></span></a>`;
     else if(!isOpen(c.w)) action=`<a class="today lockedtoday" href="#week-${c.w}" style="text-decoration:none">${LOCK}<span><b>Week ${c.w} is nog dicht.</b><br><span class="muted">Rond eerst week ${prevWeek(c.w)} af: lezen en de training volgen.</span></span></a>`;
     else{const k=`w${c.w}|d${c.d}`; action=`<button class="today" id="todaybtn" data-day="${k}" aria-pressed="${get(k)?'true':'false'}"><span class="box">✓</span><span><b id="todaylab">${get(k)?'Vandaag gedaan':'Vandaag afvinken'}</b><br><span class="muted">${h(cw.gew)}</span></span></button>`}}
-  const first=!get('me|doel')?`<div class="card"><div class="mono">Eerste stap</div><p style="margin:6px 0 12px"><b>Denk na over je doel voor de 90 dagen en waarom.</b> Meer hoef je voor vrijdag niet te doen. Lees eerst de uitleg met voorbeelden.</p><a class="btn" href="#mijn-90">Lees de uitleg</a></div>`:`<div class="card"><div class="mono">Mijn doel${name?' · '+h(name):''}</div><p style="margin:6px 0 0;font-size:1.1rem">${h(get('me|doel'))}</p></div>`;
-  return `<div class="sec"><div class="hero">${ring()}<div class="sec">${head}${action}<div class="row"><a class="btn ghost" href="#week-${fw||c.w}">Open week ${fw||c.w}</a><a class="btn ghost" href="#reis">Hele reis</a></div></div></div>
-  ${fw?gateCard(fw):''}${liveCard()}${first}</div>`}
-function statsHtml(){return `<div><span class="mono">Gewoonte-dagen</span><b>${totalDays()}<span class="muted" style="font-size:1rem"> / 84</span></b></div><div><span class="mono">Reeks</span><b>${streak()}</b></div><div><span class="mono">Weken afgerond</span><b>${weeksDone()}<span class="muted" style="font-size:1rem"> / 13</span></b></div>`}
+  return `<div class="sec">${kick}${goalCard()}${talkCard()}${momentsHtml()}
+  <section class="sec weeksec"><div class="hero weekhero">${ring()}<div class="sec" style="gap:8px">${head}</div></div>${action}<div class="row"><a class="btn ghost" href="#week-${fw||c.w}">Open week ${fw||c.w}</a><a class="btn ghost" href="#reis">Hele reis</a></div></section>
+  ${fw?gateCard(fw):''}${liveCard()}</div>`}
+function statsHtml(){return `<div><span class="mono">Gewoonte-dagen</span><b>${totalDays()}</b></div><div><span class="mono">Momenten</span><b>${MOMS.length}</b></div><div><span class="mono">Winsten</span><b>${MOMS.filter(m=>m.win).length}</b></div><div><span class="mono">Weken afgerond</span><b>${weeksDone()}</b></div>`}
 
 function vReis(){
   const phases=[['Fundament','Jezelf: je houding, je rust en je respect voor de keuze van de ander.',[1,2,3,4]],['Zichtbaarheid','Gesprekken starten en echt begrijpen.',[5,6,7,8,9]],['Uitnodigen','Durven vragen, twijfel onderzoeken en opvolgen tot de lus gesloten is.',[10,11,12,13]]];
@@ -531,7 +532,7 @@ function chart(){
 function vVoortgang(){
   const ev=[30,60,90].map(d=>({d,s:get(`ev${d}|score`)}));
   return `<div class="sec" style="gap:32px"><div><div class="kick">Scorebord</div><h1>Voortgang</h1></div>
-  <div class="stats">${statsHtml()}<div><span class="mono">Totaal</span><b>${pct()}%</b></div></div>
+  <div class="stats">${statsHtml()}</div>
   <section class="sec"><div class="sechead"><h2>Dagen per week</h2><span class="muted">Afgevinkte gewoonte-dagen, maximaal 7.</span></div>${chart()}</section>
   <section class="sec"><div class="sechead"><h2>Wat ik telde</h2><span class="muted">We tellen wat je doet, niet wat je verkoopt.</span></div><div class="sums">${[['gesprekken','Gesprekken'],['opvolgingen','Opvolgingen'],['posts','Stories of posts'],['sessie','Sessies']].map(([r,l])=>`<div><span class="mono">${l}</span><span class="big">${sumRow(r,'gedaan')}<span class="muted" style="font-size:1rem"> / ${sumRow(r,'doel')||'–'}</span></span></div>`).join('')}</div></section>
   <section class="sec"><div class="sechead"><h2>Meetmomenten</h2></div><div class="sums">${ev.map(e=>`<a href="#week-${e.d===30?4:e.d===60?10:13}-evaluatie" style="text-decoration:none"><div><span class="mono">Dag ${e.d}</span><span class="big">${e.s||'–'}<span class="muted" style="font-size:1rem"> / 10</span></span></div></a>`).join('')}</div></section>

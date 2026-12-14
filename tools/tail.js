@@ -77,11 +77,12 @@ async function route(){
         const r=await api('GET','/admin/participants/'+vm[1]+'/progress');
         if(my!==seq) return;
         VIEW={id:vm[1],name:r.participant.name,d:r.d||{}};
+        await loadMoments(); if(my!==seq) return;
       }
     }catch(e){VIEW=null;location.hash='#beheer';return}
     return draw(vm[2]||'start','deelnemer-'+vm[1]+'-');
   }
-  VIEW=null;
+  if(VIEW){VIEW=null; await loadMoments(); if(my!==seq) return}
   if(/^(live|materiaal|bonus|week-\d+)/.test(raw)) await loadMedia();
   if(raw==='live') await loadSessions();
   else if(ME.role==='member'){ // toegang kan door de beheerder zijn aangepast
@@ -101,9 +102,9 @@ async function route(){
 }
 addEventListener('hashchange',route);
 function paint(){
-  const p=pct(), c=current();
-  document.getElementById('hpl').textContent=(c.state==='run'?'Dag '+Math.min(90,c.i+1)+' · ':'')+p+'%';
-  document.getElementById('hpb').style.width=p+'%';
+  const c=current(), n=c.state==='run'?Math.min(90,c.i+1):c.state==='after'?90:0; // de balk toont de tijd, niet wat je 'gemist' hebt
+  document.getElementById('hpl').textContent=n?'Dag '+n:'';
+  document.getElementById('hpb').style.width=n/90*100+'%';
   const st=document.getElementById('stats'); if(st) st.innerHTML=statsHtml();
   const gh=document.getElementById('gatehint'); if(gh) gh.innerHTML=gateHint(+gh.dataset.w);
   const m=(location.hash||'').match(/week-(\d+)(?:-evaluatie)?$/);
@@ -169,7 +170,7 @@ function showLogin(msg){
   <p class="muted small">Alleen jij en je begeleider kunnen jouw boek zien. Andere deelnemers zien niets van jou.</p></div>`;
 }
 async function refreshAccess(){try{const p=await api('GET','/me/progress'); ACCESS=p.access||ACCESS}catch(e){}}
-async function loadOwn(){const p=await api('GET','/me/progress'); OWN=p.d||{}; ACCESS=p.access||{unlock_to:null}; await loadSessions(); await loadMedia()}
+async function loadOwn(){const p=await api('GET','/me/progress'); OWN=p.d||{}; ACCESS=p.access||{unlock_to:null}; await loadSessions(); await loadMedia(); await loadMoments()}
 async function doLogin(f){
   const err=document.getElementById('lerr'),btn=f.querySelector('button'); err.textContent=''; btn.disabled=true;
   try{
@@ -216,7 +217,7 @@ async function doAdd(f){
 async function logout(){
   await flush(true);
   try{await api('POST','/auth/logout')}catch(e){}
-  ME=null;OWN={};VIEW=null;LASTLINK=null;ACCESS={unlock_to:null};SESS=[];FILES=[];FSLOTS=[];RECS=[];EDITING=null;
+  ME=null;OWN={};VIEW=null;MOMS=[];if(typeof sheetClose==='function') sheetClose();LASTLINK=null;ACCESS={unlock_to:null};SESS=[];FILES=[];FSLOTS=[];RECS=[];EDITING=null;
   history.replaceState(null,'','#start'); showLogin();
 }
 
@@ -236,6 +237,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.getElement
 
 /* ---- invoer ---- */
 document.addEventListener('click',async e=>{
+  if(await momentClick(e)) return;
   if(await mediaClick(e)) return;
   const d=e.target.closest('[data-day]');
   if(d&&!VIEW){
